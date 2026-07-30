@@ -1,0 +1,119 @@
+'use client';
+import { useState } from 'react';
+import { supabase } from '../lib/supabase';
+import AnswerForm from './AnswerForm';
+
+export default function QuestionsCard({ 
+  questions, 
+  answer, 
+  questionsId 
+}: { 
+  questions: string, 
+  answer: string, 
+  questionsId: number 
+}) {
+  const [rating, setRating] = useState(0);
+  const [iaResponse, setIaResponse] = useState(answer);
+  const [loadingIa, setLoadingIa] = useState(false);
+  const [responderAberto, setResponderAberto] = useState(false);
+
+  // Função para chamar a IA
+  async function handleAskAI() {
+    setLoadingIa(true);
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: questions }),
+      });
+      
+      const data = await response.json();
+
+      if (data.answer) {
+        setIaResponse(data.answer);
+      } else if (data.error) {
+        alert("Erro da IA: " + data.error);
+      } else {
+        alert("Não foi possível obter uma resposta válida.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Falha ao contatar o servidor da IA.");
+    } finally {
+      setLoadingIa(false);
+    }
+  }
+
+  // Função para salvar a avaliação no banco
+  async function handleRate(star: number) {
+    setRating(star);
+    const { error } = await supabase.from('evaluations').insert([
+      { answer_id: questionsId, rating: star }
+    ]);
+    if (error) console.error("Erro ao salvar avaliação:", error);
+  }
+
+  return (
+    <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl mb-6 shadow-xl hover:border-slate-700 transition-colors">
+      <h3 className="text-emerald-400 font-bold mb-2">Pergunta:</h3>
+      <p className="text-slate-200 mb-4">{questions}</p>
+      
+      <div className="border-t border-slate-800 pt-4">
+        <h3 className="text-blue-400 font-bold mb-2">Resposta:</h3>
+        <p className="text-slate-300 mb-4 whitespace-pre-line">{iaResponse}</p>
+
+        {/* Alerta se não houver resposta */}
+        {(!iaResponse || iaResponse === "Ainda sem resposta técnica.") && (
+          <div className="bg-amber-900/20 text-amber-500 p-3 text-sm rounded-lg mb-4 border border-amber-900/50">
+            ⚠️ Esta dúvida ainda não foi respondida.
+          </div>
+        )}
+
+        {/* Ações de Resposta */}
+        <div className="flex gap-2 mb-4">
+          <button 
+            onClick={handleAskAI} 
+            disabled={loadingIa}
+            className="text-xs bg-slate-800 hover:bg-slate-700 p-2 rounded text-emerald-400 border border-emerald-900 transition-all disabled:opacity-50"
+          >
+            {loadingIa ? "Pensando..." : "Verificar resposta com IA"}
+          </button>
+          
+          <button 
+            onClick={() => setResponderAberto(!responderAberto)} 
+            className="text-xs bg-blue-900 hover:bg-blue-800 p-2 rounded text-blue-300 transition-all"
+          >
+            {responderAberto ? "Fechar" : "Responder como Usuário"}
+          </button>
+        </div>
+
+        {/* Formulário Real do Usuário */}
+        {responderAberto && (
+          <AnswerForm 
+            questionId={questionsId} 
+            onAnswerSuccess={(novaResposta) => {
+              setIaResponse(novaResposta);
+              setResponderAberto(false);
+            }} 
+          />
+        )}
+      </div>
+
+      {/* Sistema de Avaliação */}
+      <div className="mt-6 flex items-center gap-4">
+        <span className="text-sm text-slate-500">Avalie:</span>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button 
+              key={star} 
+              onClick={() => handleRate(star)} 
+              className={`text-2xl transition-colors ${rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'}`}
+            >
+              ★
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
