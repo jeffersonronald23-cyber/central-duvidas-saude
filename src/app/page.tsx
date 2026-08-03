@@ -84,23 +84,25 @@ export default function Home() {
 
             return (
               <div key={idValido} className="mb-6 group">
-                <Link 
-                  href={`/duvida/${idValido}`} 
-                  className="block transition-transform duration-200 hover:scale-[1.01]"
-                >
-                  <div className="mb-2">
-                    <span className="bg-emerald-900/30 text-emerald-400 text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-wider">
-                      {q.categorias?.nome || "Sem Categoria"}
-                    </span>
-                  </div>
-                  
-                  <QuestionsCard
+                <div className="flex justify-between items-center mb-2">
+                  <span className="bg-emerald-900/30 text-emerald-400 text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-wider">
+                    {q.categorias?.nome || "Sem Categoria"}
+                  </span>
+
+                  <Link 
+                    href={`/duvida/${idValido}`}
+                    className="text-xs text-slate-400 hover:text-emerald-400 underline transition-colors"
+                  >
+                    Ver detalhes →
+                  </Link>
+                </div>
+                
+                <QuestionsCard
                   questions={q.title}
                   answer={q.answers?.[0]?.content}
                   answersList={q.answers}
                   questionsId={idValido}
-                  />
-                </Link>
+                />
               </div>
             );
           })
