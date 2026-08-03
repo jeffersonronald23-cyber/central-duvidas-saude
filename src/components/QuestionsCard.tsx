@@ -53,8 +53,9 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação no banco sem gerar erro 409
+  // Função para salvar a avaliação mantendo o estado demarcado
   async function handleRate(star: number) {
+    // 1. Marca imediatamente no estado visual para pintar as estrelas de amarelo
     setRating(star);
     setStatusAvaliacao("Salvando...");
 
@@ -74,7 +75,6 @@ export default function QuestionsCard({
       if (error) {
         console.error("Erro ao salvar avaliação:", error);
         setStatusAvaliacao("Erro ao salvar!");
-        alert("Erro ao salvar avaliação: " + error.message);
       } else {
         setStatusAvaliacao("Avaliação enviada!");
         setTimeout(() => setStatusAvaliacao(null), 3000);
@@ -156,7 +156,9 @@ export default function QuestionsCard({
               key={star} 
               type="button"
               onClick={() => handleRate(star)} 
-              className={`text-2xl transition-colors ${rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'}`}
+              className={`text-2xl transition-colors cursor-pointer ${
+                rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'
+              }`}
             >
               ★
             </button>
