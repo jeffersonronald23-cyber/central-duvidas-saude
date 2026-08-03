@@ -14,18 +14,17 @@ export default function QuestionsCard({
   answersList?: any[],
   questionsId: number 
 }) {
+  const [rating, setRating] = useState(0);
   const [loadingIa, setLoadingIa] = useState(false);
   const [responderAberto, setResponderAberto] = useState(false);
-  // Guarda as avaliações marcadas para cada resposta: { [index]: nota }
-  const [ratings, setRatings] = useState<{ [key: number]: number }>({});
-  const [salvandoRating, setSalvandoRating] = useState<number | null>(null);
+  const [statusAvaliacao, setStatusAvaliacao] = useState<string | null>(null);
 
   // Consolida as respostas vindas do banco + novas respostas em tempo real
   const respostasIniciais = answersList.length > 0 
     ? answersList.map(a => typeof a === 'string' ? a : (a.content || a))
     : (answer && answer !== "Ainda sem resposta técnica." ? [answer] : []);
 
-  const [listaRespostas, setListaRespostas] = useState<any[]>(respostasIniciais);
+  const [listaRespostas, setListaRespostas] = useState<string[]>(respostasIniciais);
 
   // Função para chamar a IA
   async function handleAskAI() {
@@ -54,25 +53,27 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação individual por resposta
-  async function handleRate(idx: number, star: number, answerObj: any) {
-    setRatings(prev => ({ ...prev, [idx]: star }));
-    setSalvandoRating(idx);
+  // Função para salvar a avaliação no banco
+  async function handleRate(star: number) {
+    setRating(star);
+    setStatusAvaliacao("Salvando...");
 
-    // Tenta pegar o ID real da resposta na tabela (ou usa o ID da pergunta como fallback)
-    const answerIdToSave = typeof answerObj === 'object' && answerObj?.id 
-      ? answerObj.id 
+    // Tenta obter o id da primeira resposta se existir, senão usa o id da pergunta
+    const targetAnswerId = answersList.length > 0 && answersList[0]?.id 
+      ? answersList[0].id 
       : questionsId;
 
     const { error } = await supabase.from('evaluations').insert([
-      { answer_id: answerIdToSave, rating: star }
+      { answer_id: targetAnswerId, rating: star }
     ]);
-
-    setSalvandoRating(null);
 
     if (error) {
       console.error("Erro ao salvar avaliação:", error);
+      setStatusAvaliacao("Erro ao salvar!");
       alert("Erro ao salvar avaliação: " + error.message);
+    } else {
+      setStatusAvaliacao("Avaliação enviada!");
+      setTimeout(() => setStatusAvaliacao(null), 3000);
     }
   }
 
@@ -91,38 +92,11 @@ export default function QuestionsCard({
         {/* Exibe todas as respostas enviadas */}
         {temRespostas ? (
           <div className="space-y-3 mb-4">
-            {listaRespostas.map((resp, idx) => {
-              const textoExibicao = typeof resp === 'string' ? resp : resp.content;
-              const avaliacaoAtual = ratings[idx] || 0;
-
-              return (
-                <div key={idx} className="bg-slate-950/60 p-4 rounded-lg border border-slate-800/80 text-slate-300 text-sm whitespace-pre-line">
-                  <p>{textoExibicao}</p>
-
-                  {/* Sistema de Avaliação individual por resposta */}
-                  <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500">Avalie esta resposta:</span>
-                      <div className="flex gap-1">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button 
-                            key={star} 
-                            type="button"
-                            onClick={() => handleRate(idx, star, resp)} 
-                            className={`text-xl transition-colors ${avaliacaoAtual >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'}`}
-                          >
-                            ★
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {salvandoRating === idx && (
-                      <span className="text-[10px] text-slate-500 animate-pulse">Salvando...</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {listaRespostas.map((resp, idx) => (
+              <div key={idx} className="bg-slate-950/60 p-3 rounded-lg border border-slate-800/80 text-slate-300 text-sm whitespace-pre-line">
+                {resp}
+              </div>
+            ))}
           </div>
         ) : (
           <p className="text-slate-400 text-sm mb-4">Ainda sem resposta técnica.</p>
@@ -162,6 +136,26 @@ export default function QuestionsCard({
               setResponderAberto(false);
             }} 
           />
+        )}
+      </div>
+
+      {/* Sistema de Avaliação Geral do Card */}
+      <div className="mt-6 flex items-center gap-4 border-t border-slate-800/80 pt-4">
+        <span className="text-sm text-slate-400">Avalie esta dúvida:</span>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button 
+              key={star} 
+              type="button"
+              onClick={() => handleRate(star)} 
+              className={`text-2xl transition-colors ${rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'}`}
+            >
+              ★
+            </button>
+          ))}
+        </div>
+        {statusAvaliacao && (
+          <span className="text-xs text-emerald-400">{statusAvaliacao}</span>
         )}
       </div>
     </div>
