@@ -15,7 +15,7 @@ export default function QuestionsCard({
   questionsId: number 
 }) {
   const [rating, setRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0); // Efeito ao passar o mouse
+  const [hoverRating, setHoverRating] = useState(0);
   const [loadingIa, setLoadingIa] = useState(false);
   const [responderAberto, setResponderAberto] = useState(false);
   const [statusAvaliacao, setStatusAvaliacao] = useState<string | null>(null);
@@ -27,29 +27,35 @@ export default function QuestionsCard({
 
   const [listaRespostas, setListaRespostas] = useState<string[]>(respostasIniciais);
 
-  // 1. Busca no banco se já existe avaliação para carregar as estrelas amarelas na hora
+  // 1. Busca a nota salva no banco assim que o card carrega
   useEffect(() => {
-    async function carregarAvaliacao() {
-      const targetAnswerId = answersList.length > 0 && answersList[0]?.id 
-        ? answersList[0].id 
-        : null;
+    async function carregarNotaSalva() {
+      try {
+        const targetAnswerId = answersList.length > 0 && answersList[0]?.id 
+          ? answersList[0].id 
+          : null;
 
-      let query = supabase.from('evaluations').select('rating');
+        let query = supabase.from('evaluations').select('rating');
 
-      if (targetAnswerId) {
-        query = query.eq('answer_id', targetAnswerId);
-      } else {
-        query = query.eq('question_id', questionsId);
-      }
+        if (targetAnswerId) {
+          query = query.eq('answer_id', targetAnswerId);
+        } else {
+          query = query.eq('question_id', questionsId);
+        }
 
-      const { data } = await query.order('created_at', { ascending: false }).limit(1);
+        const { data, error } = await query
+          .order('created_at', { ascending: false })
+          .limit(1);
 
-      if (data && data.length > 0) {
-        setRating(data[0].rating);
+        if (!error && data && data.length > 0) {
+          setRating(data[0].rating); // Define e mantém a estrela amarela!
+        }
+      } catch (err) {
+        console.error("Erro ao carregar avaliação:", err);
       }
     }
 
-    carregarAvaliacao();
+    carregarNotaSalva();
   }, [questionsId, answersList]);
 
   // Função para chamar a IA
@@ -77,9 +83,10 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação
+  // Função para salvar a avaliação no banco de dados
   async function handleRate(star: number) {
-    setRating(star); // Força atualização visual instantânea
+    // Mantém a estrela amarela no estado imediatamente
+    setRating(star);
     setStatusAvaliacao("Salvando...");
 
     try {
@@ -98,6 +105,7 @@ export default function QuestionsCard({
         setStatusAvaliacao("Erro ao salvar!");
       } else {
         setStatusAvaliacao("Avaliação enviada!");
+        // Não resetamos o 'rating' aqui para a estrela continuar pintada!
         setTimeout(() => setStatusAvaliacao(null), 3000);
       }
     } catch (err) {
@@ -164,20 +172,22 @@ export default function QuestionsCard({
         )}
       </div>
 
-      {/* Sistema de Estrelas Interativo com Efeito Amarelo Directo */}
+      {/* Exibição das estrelas demarcadas */}
       <div className="mt-6 flex items-center gap-4 border-t border-slate-800/80 pt-4">
         <span className="text-sm text-slate-400">Avalie esta dúvida:</span>
         <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>
           {[1, 2, 3, 4, 5].map((star) => {
-            const ativa = star <= (hoverRating || rating);
+            // Se estiver passando o mouse usa hoverRating, senão usa o rating fixado
+            const estrelaAtiva = star <= (hoverRating || rating);
+            
             return (
               <button 
                 key={star} 
                 type="button"
                 onClick={() => handleRate(star)}
                 onMouseEnter={() => setHoverRating(star)}
-                className={`text-2xl transition-all cursor-pointer transform hover:scale-110 ${
-                  ativa ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]' : 'text-slate-700 hover:text-slate-500'
+                className={`text-2xl transition-all cursor-pointer ${
+                  estrelaAtiva ? 'text-yellow-400 drop-shadow-[0_0_6px_rgba(250,204,21,0.6)]' : 'text-slate-700 hover:text-slate-500'
                 }`}
               >
                 ★
