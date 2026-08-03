@@ -95,9 +95,10 @@ export default function Home() {
                   </div>
                   
                   <QuestionsCard
-                    questions={q.title}
-                    answer={q.answers?.[0]?.content || "Ainda sem resposta técnica."}
-                    questionsId={idValido}
+                  questions={q.title}
+                  answer={q.answers?.[0]?.content}
+                  answersList={q.answers}
+                  questionsId={idValido}
                   />
                 </Link>
               </div>

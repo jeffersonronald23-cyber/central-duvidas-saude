@@ -5,16 +5,16 @@ export async function getQuestions() {
   const { data, error } = await supabase
     .from('questions')
     .select(`
-      id,
-      title,
-      body,
-      categoria_id,
-      categorias(id, nome)
-    `);
+      *,
+      categorias ( nome ),
+      answers ( id, content, created_at )
+    `)
+    .order('created_at', { ascending: false });
 
   if (error) {
-    console.error("Erro ao buscar:", error);
+    console.error("Erro ao buscar perguntas no Supabase:", error);
     return [];
   }
+
   return data;
 }
