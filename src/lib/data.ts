@@ -1,29 +1,20 @@
-import { supabase } from '@/lib/supabase';
+// src/lib/data.ts
+import { supabase } from './supabase';
 
 export async function getQuestions() {
   const { data, error } = await supabase
     .from('questions')
     .select(`
-      id,
-      title,
-      system,
-      created_at,
-      answers (
-        id,
-        content,
-        created_at
-      ),
-      evaluations (
-        id,
-        rating
-      )
+      *,
+      categorias ( nome ),
+      answers ( id, content, created_at )
     `)
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error("Erro ao buscar perguntas:", error);
+    console.error("Erro ao buscar perguntas no Supabase:", error);
     return [];
   }
 
-  return data || [];
+  return data;
 }
