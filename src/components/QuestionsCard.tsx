@@ -5,11 +5,15 @@ import AnswerForm from './AnswerForm';
 
 export default function QuestionsCard({ 
   questions, 
+  body,
+  description,
   answer, 
   answersList = [],
   questionsId 
 }: { 
   questions: string, 
+  body?: string,
+  description?: string,
   answer?: string, 
   answersList?: any[],
   questionsId: number 
@@ -20,12 +24,25 @@ export default function QuestionsCard({
   const [responderAberto, setResponderAberto] = useState(false);
   const [statusAvaliacao, setStatusAvaliacao] = useState<string | null>(null);
 
+  // Define o texto completo da pergunta (Título + Corpo/Descrição se existirem)
+  const textoCorpo = body || description;
+  const perguntaCompleta = textoCorpo && !questions.includes(textoCorpo)
+    ? `${questions} - ${textoCorpo}`
+    : questions;
+
   // Consolida as respostas
   const respostasIniciais = answersList.length > 0 
     ? answersList.map(a => typeof a === 'string' ? a : (a.content || a))
     : (answer && answer !== "Ainda sem resposta técnica." ? [answer] : []);
 
   const [listaRespostas, setListaRespostas] = useState<string[]>(respostasIniciais);
+
+  // Sincroniza a lista de respostas sempre que as props mudarem
+  useEffect(() => {
+    if (answersList.length > 0) {
+      setListaRespostas(answersList.map(a => typeof a === 'string' ? a : (a.content || a)));
+    }
+  }, [answersList]);
 
   // Carrega a nota salva ao iniciar o card
   useEffect(() => {
@@ -37,7 +54,6 @@ export default function QuestionsCard({
 
         let query = supabase.from('evaluations').select('rating');
 
-        // Se houver ID da resposta, filtra por ela, senão filtra pelo ID da pergunta
         if (targetAnswerId) {
           query = query.eq('answer_id', targetAnswerId);
         } else if (questionsId) {
@@ -68,7 +84,7 @@ export default function QuestionsCard({
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: questions }),
+        body: JSON.stringify({ question: perguntaCompleta }),
       });
       
       const data = await response.json();
@@ -88,7 +104,7 @@ export default function QuestionsCard({
 
   // Função para salvar a avaliação
   async function handleRate(star: number) {
-    setRating(star); // Pinta as estrelas de imediato
+    setRating(star);
     setStatusAvaliacao("Salvando...");
 
     try {
@@ -120,7 +136,7 @@ export default function QuestionsCard({
   return (
     <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl mb-6 shadow-xl hover:border-slate-700 transition-colors">
       <h3 className="text-emerald-400 font-bold mb-2">Pergunta:</h3>
-      <p className="text-slate-200 mb-4">{questions}</p>
+      <p className="text-slate-200 mb-4 whitespace-pre-line leading-relaxed">{perguntaCompleta}</p>
       
       <div className="border-t border-slate-800 pt-4">
         <h3 className="text-blue-400 font-bold mb-2">
@@ -149,14 +165,14 @@ export default function QuestionsCard({
           <button 
             onClick={handleAskAI} 
             disabled={loadingIa}
-            className="text-xs bg-slate-800 hover:bg-slate-700 p-2 rounded text-emerald-400 border border-emerald-900 transition-all disabled:opacity-50"
+            className="text-xs bg-slate-800 hover:bg-slate-700 p-2 rounded text-emerald-400 border border-emerald-900 transition-all disabled:opacity-50 cursor-pointer"
           >
             {loadingIa ? "Pensando..." : "Verificar resposta com IA"}
           </button>
           
           <button 
             onClick={() => setResponderAberto(!responderAberto)} 
-            className="text-xs bg-blue-900 hover:bg-blue-800 p-2 rounded text-blue-300 transition-all"
+            className="text-xs bg-blue-900 hover:bg-blue-800 p-2 rounded text-blue-300 transition-all cursor-pointer"
           >
             {responderAberto ? "Fechar" : "Responder como Usuário"}
           </button>
@@ -173,7 +189,7 @@ export default function QuestionsCard({
         )}
       </div>
 
-      {/* Renderização das Estrelas com marcação persistente */}
+      {/* Renderização das Estrelas */}
       <div className="mt-6 flex items-center gap-4 border-t border-slate-800/80 pt-4">
         <span className="text-sm text-slate-400">Avalie esta dúvida:</span>
         <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>

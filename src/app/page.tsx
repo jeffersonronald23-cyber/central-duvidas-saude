@@ -98,11 +98,12 @@ export default function Home() {
                 </div>
                 
                 <QuestionsCard
-                  questions={q.title}
-                  answer={q.answers?.[0]?.content}
-                  answersList={q.answers}
-                  questionsId={idValido}
-                />
+                 
+  questions={q.title}
+  body={q.body || q.description}
+  answersList={q.answers}
+  questionsId={idValido}
+/>
               </div>
             );
           })
