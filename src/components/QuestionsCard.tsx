@@ -53,27 +53,35 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação no banco
+  // Função para salvar a avaliação no banco sem gerar erro 409
   async function handleRate(star: number) {
     setRating(star);
     setStatusAvaliacao("Salvando...");
 
-    // Tenta obter o id da primeira resposta se existir, senão usa o id da pergunta
-    const targetAnswerId = answersList.length > 0 && answersList[0]?.id 
-      ? answersList[0].id 
-      : questionsId;
+    try {
+      const payload: any = { rating: star };
 
-    const { error } = await supabase.from('evaluations').insert([
-      { answer_id: targetAnswerId, rating: star }
-    ]);
+      // Se houver uma resposta válida com ID na lista, vincula answer_id
+      if (answersList && answersList.length > 0 && answersList[0]?.id) {
+        payload.answer_id = answersList[0].id;
+      } else {
+        // Se não houver resposta com ID, vincula ao question_id
+        payload.question_id = questionsId;
+      }
 
-    if (error) {
-      console.error("Erro ao salvar avaliação:", error);
+      const { error } = await supabase.from('evaluations').insert([payload]);
+
+      if (error) {
+        console.error("Erro ao salvar avaliação:", error);
+        setStatusAvaliacao("Erro ao salvar!");
+        alert("Erro ao salvar avaliação: " + error.message);
+      } else {
+        setStatusAvaliacao("Avaliação enviada!");
+        setTimeout(() => setStatusAvaliacao(null), 3000);
+      }
+    } catch (err) {
+      console.error(err);
       setStatusAvaliacao("Erro ao salvar!");
-      alert("Erro ao salvar avaliação: " + error.message);
-    } else {
-      setStatusAvaliacao("Avaliação enviada!");
-      setTimeout(() => setStatusAvaliacao(null), 3000);
     }
   }
 
@@ -155,7 +163,9 @@ export default function QuestionsCard({
           ))}
         </div>
         {statusAvaliacao && (
-          <span className="text-xs text-emerald-400">{statusAvaliacao}</span>
+          <span className={`text-xs ${statusAvaliacao.includes('Erro') ? 'text-red-400' : 'text-emerald-400'}`}>
+            {statusAvaliacao}
+          </span>
         )}
       </div>
     </div>
