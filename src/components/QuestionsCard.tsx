@@ -3,63 +3,6 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import AnswerForm from './AnswerForm';
 
-// Componente individual de Estrelas para cada Resposta
-function StarRating({ answerId }: { answerId: number | string }) {
-  const [rating, setRating] = useState(0);
-  const [salvando, setSalvando] = useState(false);
-  const [salvo, setSalvo] = useState(false);
-
-  async function handleRate(star: number) {
-    setRating(star);
-    setSalvando(true);
-
-    try {
-      const { error } = await supabase.from('evaluations').insert([
-        { answer_id: Number(answerId), rating: star }
-      ]);
-
-      if (error) {
-        console.error("Erro ao salvar avaliação:", error);
-        alert("Erro ao salvar avaliação no banco de dados.");
-      } else {
-        setSalvo(true);
-        setTimeout(() => setSalvo(false), 3000); // Esconde a mensagem de sucesso após 3s
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between flex-wrap gap-2">
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-400 font-medium">Avalie esta resposta:</span>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => handleRate(star)}
-              disabled={salvando}
-              className={`text-xl transition-transform hover:scale-125 ${
-                rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'
-              }`}
-              title={`Avaliar com ${star} estrela(s)`}
-            >
-              ★
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {salvando && <span className="text-[11px] text-slate-500">A salvar...</span>}
-      {salvo && <span className="text-[11px] text-emerald-400 font-semibold">✓ Avaliação enviada!</span>}
-    </div>
-  );
-}
-
 export default function QuestionsCard({ 
   questions, 
   answer, 
@@ -73,11 +16,14 @@ export default function QuestionsCard({
 }) {
   const [loadingIa, setLoadingIa] = useState(false);
   const [responderAberto, setResponderAberto] = useState(false);
+  // Guarda as avaliações marcadas para cada resposta: { [index]: nota }
+  const [ratings, setRatings] = useState<{ [key: number]: number }>({});
+  const [salvandoRating, setSalvandoRating] = useState<number | null>(null);
 
   // Consolida as respostas vindas do banco + novas respostas em tempo real
   const respostasIniciais = answersList.length > 0 
-    ? answersList 
-    : (answer && answer !== "Ainda sem resposta técnica." ? [{ id: questionsId, content: answer }] : []);
+    ? answersList.map(a => typeof a === 'string' ? a : (a.content || a))
+    : (answer && answer !== "Ainda sem resposta técnica." ? [answer] : []);
 
   const [listaRespostas, setListaRespostas] = useState<any[]>(respostasIniciais);
 
@@ -94,7 +40,7 @@ export default function QuestionsCard({
       const data = await response.json();
 
       if (data.answer) {
-        setListaRespostas((prev) => [...prev, { id: Date.now(), content: `🤖 [Sugestão da IA]: ${data.answer}` }]);
+        setListaRespostas((prev) => [...prev, `🤖 [Sugestão da IA]: ${data.answer}`]);
       } else if (data.error) {
         alert("Erro da IA: " + data.error);
       } else {
@@ -105,6 +51,28 @@ export default function QuestionsCard({
       alert("Falha ao contatar o servidor da IA.");
     } finally {
       setLoadingIa(false);
+    }
+  }
+
+  // Função para salvar a avaliação individual por resposta
+  async function handleRate(idx: number, star: number, answerObj: any) {
+    setRatings(prev => ({ ...prev, [idx]: star }));
+    setSalvandoRating(idx);
+
+    // Tenta pegar o ID real da resposta na tabela (ou usa o ID da pergunta como fallback)
+    const answerIdToSave = typeof answerObj === 'object' && answerObj?.id 
+      ? answerObj.id 
+      : questionsId;
+
+    const { error } = await supabase.from('evaluations').insert([
+      { answer_id: answerIdToSave, rating: star }
+    ]);
+
+    setSalvandoRating(null);
+
+    if (error) {
+      console.error("Erro ao salvar avaliação:", error);
+      alert("Erro ao salvar avaliação: " + error.message);
     }
   }
 
@@ -120,19 +88,38 @@ export default function QuestionsCard({
           {listaRespostas.length > 1 ? `Respostas (${listaRespostas.length}):` : 'Resposta:'}
         </h3>
 
-        {/* Exibe cada resposta com seu próprio sistema de estrelas */}
+        {/* Exibe todas as respostas enviadas */}
         {temRespostas ? (
-          <div className="space-y-4 mb-4">
+          <div className="space-y-3 mb-4">
             {listaRespostas.map((resp, idx) => {
-              const conteudo = typeof resp === 'string' ? resp : resp.content;
-              const answerId = typeof resp === 'object' && resp.id ? resp.id : questionsId;
+              const textoExibicao = typeof resp === 'string' ? resp : resp.content;
+              const avaliacaoAtual = ratings[idx] || 0;
 
               return (
-                <div key={idx} className="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 text-slate-300 text-sm">
-                  <p className="whitespace-pre-line leading-relaxed">{conteudo}</p>
-                  
-                  {/* Avaliação individual por resposta */}
-                  <StarRating answerId={answerId} />
+                <div key={idx} className="bg-slate-950/60 p-4 rounded-lg border border-slate-800/80 text-slate-300 text-sm whitespace-pre-line">
+                  <p>{textoExibicao}</p>
+
+                  {/* Sistema de Avaliação individual por resposta */}
+                  <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-500">Avalie esta resposta:</span>
+                      <div className="flex gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button 
+                            key={star} 
+                            type="button"
+                            onClick={() => handleRate(idx, star, resp)} 
+                            className={`text-xl transition-colors ${avaliacaoAtual >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'}`}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {salvandoRating === idx && (
+                      <span className="text-[10px] text-slate-500 animate-pulse">Salvando...</span>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -148,30 +135,30 @@ export default function QuestionsCard({
           </div>
         )}
 
-        {/* Ações */}
+        {/* Ações de Resposta */}
         <div className="flex gap-2 mb-4">
           <button 
             onClick={handleAskAI} 
             disabled={loadingIa}
-            className="text-xs bg-slate-800 hover:bg-slate-700 p-2 rounded-xl text-emerald-400 border border-emerald-900 transition-all disabled:opacity-50"
+            className="text-xs bg-slate-800 hover:bg-slate-700 p-2 rounded text-emerald-400 border border-emerald-900 transition-all disabled:opacity-50"
           >
-            {loadingIa ? "Pensando..." : "🤖 Verificar resposta com IA"}
+            {loadingIa ? "Pensando..." : "Verificar resposta com IA"}
           </button>
           
           <button 
             onClick={() => setResponderAberto(!responderAberto)} 
-            className="text-xs bg-blue-900 hover:bg-blue-800 p-2 rounded-xl text-blue-300 transition-all"
+            className="text-xs bg-blue-900 hover:bg-blue-800 p-2 rounded text-blue-300 transition-all"
           >
-            {responderAberto ? "Fechar" : "💬 Responder como Usuário"}
+            {responderAberto ? "Fechar" : "Responder como Usuário"}
           </button>
         </div>
 
-        {/* Formulário do Usuário */}
+        {/* Formulário Real do Usuário */}
         {responderAberto && (
           <AnswerForm 
             questionId={questionsId} 
             onAnswerSuccess={(novaResposta) => {
-              setListaRespostas((prev) => [...prev, { id: Date.now(), content: novaResposta }]);
+              setListaRespostas((prev) => [...prev, novaResposta]);
               setResponderAberto(false);
             }} 
           />
