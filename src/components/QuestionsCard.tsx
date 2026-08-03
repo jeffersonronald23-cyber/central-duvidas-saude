@@ -27,7 +27,7 @@ export default function QuestionsCard({
 
   const [listaRespostas, setListaRespostas] = useState<string[]>(respostasIniciais);
 
-  // 1. Busca a nota salva no banco assim que o card carrega
+  // Carrega a nota salva ao iniciar o card
   useEffect(() => {
     async function carregarNotaSalva() {
       try {
@@ -37,25 +37,28 @@ export default function QuestionsCard({
 
         let query = supabase.from('evaluations').select('rating');
 
+        // Se houver ID da resposta, filtra por ela, senão filtra pelo ID da pergunta
         if (targetAnswerId) {
           query = query.eq('answer_id', targetAnswerId);
-        } else {
+        } else if (questionsId) {
           query = query.eq('question_id', questionsId);
         }
 
         const { data, error } = await query
-          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
           .limit(1);
 
         if (!error && data && data.length > 0) {
-          setRating(data[0].rating); // Define e mantém a estrela amarela!
+          setRating(data[0].rating);
         }
       } catch (err) {
         console.error("Erro ao carregar avaliação:", err);
       }
     }
 
-    carregarNotaSalva();
+    if (questionsId) {
+      carregarNotaSalva();
+    }
   }, [questionsId, answersList]);
 
   // Função para chamar a IA
@@ -83,10 +86,9 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação no banco de dados
+  // Função para salvar a avaliação
   async function handleRate(star: number) {
-    // Mantém a estrela amarela no estado imediatamente
-    setRating(star);
+    setRating(star); // Pinta as estrelas de imediato
     setStatusAvaliacao("Salvando...");
 
     try {
@@ -105,7 +107,6 @@ export default function QuestionsCard({
         setStatusAvaliacao("Erro ao salvar!");
       } else {
         setStatusAvaliacao("Avaliação enviada!");
-        // Não resetamos o 'rating' aqui para a estrela continuar pintada!
         setTimeout(() => setStatusAvaliacao(null), 3000);
       }
     } catch (err) {
@@ -172,12 +173,11 @@ export default function QuestionsCard({
         )}
       </div>
 
-      {/* Exibição das estrelas demarcadas */}
+      {/* Renderização das Estrelas com marcação persistente */}
       <div className="mt-6 flex items-center gap-4 border-t border-slate-800/80 pt-4">
         <span className="text-sm text-slate-400">Avalie esta dúvida:</span>
         <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>
           {[1, 2, 3, 4, 5].map((star) => {
-            // Se estiver passando o mouse usa hoverRating, senão usa o rating fixado
             const estrelaAtiva = star <= (hoverRating || rating);
             
             return (
