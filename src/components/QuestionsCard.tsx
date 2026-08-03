@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import AnswerForm from './AnswerForm';
 
@@ -15,16 +15,42 @@ export default function QuestionsCard({
   questionsId: number 
 }) {
   const [rating, setRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0); // Efeito ao passar o mouse
   const [loadingIa, setLoadingIa] = useState(false);
   const [responderAberto, setResponderAberto] = useState(false);
   const [statusAvaliacao, setStatusAvaliacao] = useState<string | null>(null);
 
-  // Consolida as respostas vindas do banco + novas respostas em tempo real
+  // Consolida as respostas
   const respostasIniciais = answersList.length > 0 
     ? answersList.map(a => typeof a === 'string' ? a : (a.content || a))
     : (answer && answer !== "Ainda sem resposta técnica." ? [answer] : []);
 
   const [listaRespostas, setListaRespostas] = useState<string[]>(respostasIniciais);
+
+  // 1. Busca no banco se já existe avaliação para carregar as estrelas amarelas na hora
+  useEffect(() => {
+    async function carregarAvaliacao() {
+      const targetAnswerId = answersList.length > 0 && answersList[0]?.id 
+        ? answersList[0].id 
+        : null;
+
+      let query = supabase.from('evaluations').select('rating');
+
+      if (targetAnswerId) {
+        query = query.eq('answer_id', targetAnswerId);
+      } else {
+        query = query.eq('question_id', questionsId);
+      }
+
+      const { data } = await query.order('created_at', { ascending: false }).limit(1);
+
+      if (data && data.length > 0) {
+        setRating(data[0].rating);
+      }
+    }
+
+    carregarAvaliacao();
+  }, [questionsId, answersList]);
 
   // Função para chamar a IA
   async function handleAskAI() {
@@ -42,8 +68,6 @@ export default function QuestionsCard({
         setListaRespostas((prev) => [...prev, `🤖 [Sugestão da IA]: ${data.answer}`]);
       } else if (data.error) {
         alert("Erro da IA: " + data.error);
-      } else {
-        alert("Não foi possível obter uma resposta válida.");
       }
     } catch (err) {
       console.error(err);
@@ -53,20 +77,17 @@ export default function QuestionsCard({
     }
   }
 
-  // Função para salvar a avaliação mantendo o estado demarcado
+  // Função para salvar a avaliação
   async function handleRate(star: number) {
-    // 1. Marca imediatamente no estado visual para pintar as estrelas de amarelo
-    setRating(star);
+    setRating(star); // Força atualização visual instantânea
     setStatusAvaliacao("Salvando...");
 
     try {
       const payload: any = { rating: star };
 
-      // Se houver uma resposta válida com ID na lista, vincula answer_id
       if (answersList && answersList.length > 0 && answersList[0]?.id) {
         payload.answer_id = answersList[0].id;
       } else {
-        // Se não houver resposta com ID, vincula ao question_id
         payload.question_id = questionsId;
       }
 
@@ -97,7 +118,6 @@ export default function QuestionsCard({
           {listaRespostas.length > 1 ? `Respostas (${listaRespostas.length}):` : 'Resposta:'}
         </h3>
 
-        {/* Exibe todas as respostas enviadas */}
         {temRespostas ? (
           <div className="space-y-3 mb-4">
             {listaRespostas.map((resp, idx) => (
@@ -110,14 +130,12 @@ export default function QuestionsCard({
           <p className="text-slate-400 text-sm mb-4">Ainda sem resposta técnica.</p>
         )}
 
-        {/* Alerta se não houver NENHUMA resposta */}
         {!temRespostas && (
           <div className="bg-amber-900/20 text-amber-500 p-3 text-sm rounded-lg mb-4 border border-amber-900/50">
             ⚠️ Esta dúvida ainda não foi respondida.
           </div>
         )}
 
-        {/* Ações de Resposta */}
         <div className="flex gap-2 mb-4">
           <button 
             onClick={handleAskAI} 
@@ -135,7 +153,6 @@ export default function QuestionsCard({
           </button>
         </div>
 
-        {/* Formulário Real do Usuário */}
         {responderAberto && (
           <AnswerForm 
             questionId={questionsId} 
@@ -147,22 +164,26 @@ export default function QuestionsCard({
         )}
       </div>
 
-      {/* Sistema de Avaliação Geral do Card */}
+      {/* Sistema de Estrelas Interativo com Efeito Amarelo Directo */}
       <div className="mt-6 flex items-center gap-4 border-t border-slate-800/80 pt-4">
         <span className="text-sm text-slate-400">Avalie esta dúvida:</span>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button 
-              key={star} 
-              type="button"
-              onClick={() => handleRate(star)} 
-              className={`text-2xl transition-colors cursor-pointer ${
-                rating >= star ? 'text-yellow-400' : 'text-slate-700 hover:text-slate-500'
-              }`}
-            >
-              ★
-            </button>
-          ))}
+        <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>
+          {[1, 2, 3, 4, 5].map((star) => {
+            const ativa = star <= (hoverRating || rating);
+            return (
+              <button 
+                key={star} 
+                type="button"
+                onClick={() => handleRate(star)}
+                onMouseEnter={() => setHoverRating(star)}
+                className={`text-2xl transition-all cursor-pointer transform hover:scale-110 ${
+                  ativa ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]' : 'text-slate-700 hover:text-slate-500'
+                }`}
+              >
+                ★
+              </button>
+            );
+          })}
         </div>
         {statusAvaliacao && (
           <span className={`text-xs ${statusAvaliacao.includes('Erro') ? 'text-red-400' : 'text-emerald-400'}`}>
