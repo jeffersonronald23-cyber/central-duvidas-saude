@@ -8,14 +8,13 @@ export default function ModalNovoTema({ onTemaCriado }: { onTemaCriado: () => vo
   const [carregando, setCarregando] = useState(false);
   const [aberto, setAberto] = useState(false);
 
- useEffect(() => {
+  useEffect(() => {
     async function checkUser() {
       const { data: { session } } = await supabase.auth.getSession();
       setUser(session?.user || null);
     }
     checkUser();
 
-    // Com as tipagens (any) para evitar que o TypeScript reclame
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
       setUser(session?.user || null);
     });
@@ -25,12 +24,13 @@ export default function ModalNovoTema({ onTemaCriado }: { onTemaCriado: () => vo
     };
   }, []);
 
-  // Se não houver usuário logado, não renderiza o botão de criar tema
   if (!user) return null;
 
-  async function handleSalvarTema(e: React.FormEvent) {
-    e.preventDefault();
-    if (!nomeTema.trim()) return;
+  async function handleSalvarTema() {
+    if (!nomeTema.trim()) {
+      alert("Digite o nome do tema!");
+      return;
+    }
 
     setCarregando(true);
 
@@ -50,6 +50,15 @@ export default function ModalNovoTema({ onTemaCriado }: { onTemaCriado: () => vo
     }
   }
 
+  // Permite enviar apertando a tecla Enter no input sem submeter o formulário pai
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleSalvarTema();
+    }
+  }
+
   return (
     <div className="mb-4">
       {!aberto ? (
@@ -61,16 +70,18 @@ export default function ModalNovoTema({ onTemaCriado }: { onTemaCriado: () => vo
           + Cadastrar Novo Tema (Admin)
         </button>
       ) : (
-        <form onSubmit={handleSalvarTema} className="flex gap-2 items-center bg-slate-900 p-3 rounded-xl border border-slate-800">
+        <div className="flex gap-2 items-center bg-slate-900 p-3 rounded-xl border border-slate-800">
           <input
             type="text"
             placeholder="Nome do tema (ex: e-SUS Território)"
             value={nomeTema}
             onChange={(e) => setNomeTema(e.target.value)}
+            onKeyDown={handleKeyDown}
             className="p-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none flex-1"
           />
           <button
-            type="submit"
+            type="button"
+            onClick={handleSalvarTema}
             disabled={carregando}
             className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
           >
@@ -83,7 +94,7 @@ export default function ModalNovoTema({ onTemaCriado }: { onTemaCriado: () => vo
           >
             Cancelar
           </button>
-        </form>
+        </div>
       )}
     </div>
   );

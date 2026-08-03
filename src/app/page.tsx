@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
 import { getQuestions } from '@/lib/data';
 import QuestionsCard from '@/components/QuestionsCard';
 import NewQuestionsForm from '@/components/NewQuestionsForm';
@@ -10,6 +11,24 @@ export default function Home() {
   const [questions, setQuestions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [user, setUser] = useState<any>(null);
+
+  // Monitora o estado de autenticação do usuário
+  useEffect(() => {
+    async function checkUser() {
+      const { data: { session } } = await supabase.auth.getSession();
+      setUser(session?.user || null);
+    }
+    checkUser();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+      setUser(session?.user || null);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   async function loadQuestions() {
     setLoading(true);
@@ -27,11 +46,17 @@ export default function Home() {
     loadQuestions();
   }, []);
 
+  // Logout do usuário
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    setUser(null);
+  }
+
   // Filtra as dúvidas por Título, Corpo ou Categoria
   const filteredQuestions = questions.filter((q) => {
     const termo = searchTerm.toLowerCase();
     const tituloMatch = q.title?.toLowerCase().includes(termo);
-    const corpoMatch = q.body?.toLowerCase().includes(termo);
+    const corpoMatch = (q.body || q.description)?.toLowerCase().includes(termo);
     const categoriaMatch = q.categorias?.nome?.toLowerCase().includes(termo);
 
     return tituloMatch || corpoMatch || categoriaMatch;
@@ -39,10 +64,35 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
-      {/* Header */}
-      <header className="max-w-4xl mx-auto mb-8 text-center pt-4">
-        <h1 className="text-4xl font-bold text-emerald-400 mb-2">Central de Dúvidas da Saúde</h1>
-        <p className="text-slate-400">Tire suas dúvidas sobre sistemas de saúde com ajuda da nossa IA</p>
+      {/* Header com botão de Login/Logout */}
+      <header className="max-w-4xl mx-auto mb-8 pt-4 flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl md:text-4xl font-bold text-emerald-400 mb-2">Central de Dúvidas da Saúde</h1>
+          <p className="text-slate-400 text-sm">Tire suas dúvidas sobre sistemas de saúde com ajuda da nossa IA</p>
+        </div>
+
+        <div>
+          {user ? (
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-3 py-1.5 rounded-lg font-medium">
+                👤 {user.email?.split('@')[0]}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="text-xs bg-slate-900 hover:bg-slate-800 text-red-400 border border-slate-800 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+              >
+                Sair
+              </button>
+            </div>
+          ) : (
+            <Link 
+              href="/login" 
+              className="text-xs bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-slate-800 px-3 py-2 rounded-xl transition-all font-semibold flex items-center gap-2 shadow-lg"
+            >
+              🔐 Área Restrita (Login)
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* Manual / Guia Interativo de Uso */}
@@ -98,12 +148,11 @@ export default function Home() {
                 </div>
                 
                 <QuestionsCard
-                 
-  questions={q.title}
-  body={q.body || q.description}
-  answersList={q.answers}
-  questionsId={idValido}
-/>
+                  questions={q.title}
+                  body={q.body || q.description}
+                  answersList={q.answers}
+                  questionsId={idValido}
+                />
               </div>
             );
           })
